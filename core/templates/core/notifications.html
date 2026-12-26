@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; margin: 8px 0; }
+    a { color: #1d4ed8; }
+    .item { background: #fff; padding: 14px; border-radius: 12px; margin-top: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06); font-size: 14px; line-height: 1.5; }
+    .item.new { border-left: 4px solid #1d4ed8; }
+    .time { color: #6b7280; font-size: 12px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Notifications</h1>
+    <a href="{% url 'home' %}">Back</a>
+  </div>
+  {% for n in items %}
+    <div class="item {% if not n.is_read %}new{% endif %}">
+      {{ n.message }}
+      {% if n.link %}<br><a href="{{ n.link }}">Open</a>{% endif %}
+      <div class="time">{{ n.created_at|date:"d M Y, H:i" }}</div>
+    </div>
+  {% empty %}
+    <div class="item">No notifications yet.</div>
+  {% endfor %}
+</div>
+</body>
+</html>

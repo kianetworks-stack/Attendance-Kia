@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review expenses</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; margin: 8px 0; }
+    a { color: #1d4ed8; }
+    .card { background: #fff; padding: 16px; border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-top: 14px;
+            font-size: 14px; line-height: 1.6; }
+    .tabs a { margin-right: 14px; }
+    .tabs a.on { font-weight: 700; text-decoration: none; color: #111827; }
+    label { display: block; margin-top: 10px; font-size: 13px; color: #374151; }
+    input { padding: 10px; font-size: 15px; border: 1px solid #d1d5db; border-radius: 8px;
+            width: 100%; box-sizing: border-box; margin-top: 4px; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    button { flex: 1; padding: 11px; font-size: 15px; color: #fff; border: 0;
+             border-radius: 8px; background: #1d4ed8; }
+    button.ok { background: #047857; }
+    button.no { background: #b91c1c; }
+    .msg { padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 14px; }
+    .msg.error { background: #fee2e2; color: #991b1b; }
+    .msg.success { background: #d1fae5; color: #065f46; }
+    .badge { padding: 2px 10px; border-radius: 999px; font-size: 12px; margin-left: 6px; }
+    .pending { background: #fef3c7; color: #92400e; }
+    .approved { background: #d1fae5; color: #065f46; }
+    .rejected { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Review expenses</h1>
+    <span>
+      <a href="{% url 'notifications' %}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+      &middot; <a href="{% url 'home' %}">Back</a>
+    </span>
+  </div>
+
+  {% for message in messages %}
+    <div class="msg {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="card">
+    <div class="tabs">
+      {% for value, label in statuses %}
+        <a href="?status={{ value }}" {% if value == status %}class="on"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+    <p style="margin-bottom:0">Waiting for approval: <strong>{{ pending_total }}</strong></p>
+  </div>
+
+  {% for c in claims %}
+    <div class="card">
+      <strong>{{ c.user }}</strong> &middot; claimed <strong>{{ c.amount }}</strong> &middot; {{ c.get_category_display }}
+      <span class="badge {{ c.status }}">{{ c.get_status_display }}</span><br>
+      {{ c.expense_date|date:"d M Y" }}{% if c.project %} &middot; {{ c.project.name }}{% endif %}<br>
+      {% if c.description %}{{ c.description }}<br>{% endif %}
+      {% if c.status == "approved" %}
+        Approved amount: <strong>{{ c.approved_amount }}</strong>
+        {% if c.deduction %}(deduction {{ c.deduction }}){% endif %}<br>
+      {% endif %}
+      {% if c.review_note %}<em>Note: {{ c.review_note }}</em><br>{% endif %}
+      {% if c.reviewed_by %}Reviewed by {{ c.reviewed_by }}<br>{% endif %}
+      <a href="{% url 'receipt' c.pk %}" target="_blank">View receipt</a>
+
+      {% if c.status == "pending" %}
+        <form method="post" action="{% url 'decide_expense' c.pk %}">
+          {% csrf_token %}
+          <label>Final approved amount (reduce it to apply a deduction)</label>
+          <input type="number" name="approved_amount" step="0.01" min="0.01"
+                 max="{{ c.amount }}" value="{{ c.amount }}">
+          <label>Note (required for a deduction or a rejection)</label>
+          <input type="text" name="note" maxlength="300">
+          <div class="row">
+            <button class="ok" name="action" value="approve" type="submit">Approve</button>
+            <button class="no" name="action" value="reject" type="submit">Reject</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <div class="card">No claims here.</div>
+  {% endfor %}
+
+  <div class="card">
+    <form method="get" action="{% url 'export_expenses' %}">
+      <label for="month">Monthly report</label>
+      <input type="month" id="month" name="month" value="{{ month|date:'Y-m' }}">
+      <div class="row"><button type="submit">Download CSV</button></div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; margin: 8px 0; }
+    a { color: #1d4ed8; }
+    .link { background: none; border: 0; color: #1d4ed8; font-size: 14px; }
+    .card { background: #fff; padding: 18px; border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-top: 14px; }
+    .status { font-size: 16px; margin: 0 0 14px; }
+    .status.in { color: #047857; font-weight: 600; }
+    label { display: block; margin: 0 0 6px; font-size: 14px; color: #374151; }
+    select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #d1d5db;
+             border-radius: 8px; margin-bottom: 14px; background: #fff; }
+    input[type=file] { width: 100%; font-size: 15px; margin-bottom: 14px; }
+    .big { width: 100%; padding: 18px; font-size: 18px; color: #fff; border: 0;
+           border-radius: 10px; }
+    .big.in { background: #047857; }
+    .big.out { background: #b91c1c; }
+    .big:disabled { opacity: .6; }
+    .msg { padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 14px; }
+    .msg.error { background: #fee2e2; color: #991b1b; }
+    .msg.success { background: #d1fae5; color: #065f46; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #e5e7eb; }
+    h2 { font-size: 16px; margin: 0 0 10px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Hello, {{ request.user.first_name|default:request.user.username }}</h1>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="link" type="submit">Log out</button>
+    </form>
+  </div>
+
+  <p>
+    <a href="{% url 'my_expenses' %}">My expenses</a>
+    &middot; <a href="{% url 'notifications' %}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+    {% if is_manager %}
+      &middot; <a href="{% url 'review_expenses' %}">Review expenses</a>
+      &middot; <a href="{% url 'team' %}">Team view</a>
+    {% endif %}
+  </p>
+
+  {% for message in messages %}
+    <div class="msg {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="card">
+    {% if open_record %}
+      <p class="status in">
+        Checked in since {{ open_record.check_in|date:"d M, H:i" }}
+        {% if open_record.project %} at {{ open_record.project.name }}{% endif %}
+      </p>
+      <form id="out-form" method="post" action="{% url 'check_out' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if is_field %}
+          <label for="photo-out">Selfie (required)</label>
+          <input type="file" name="photo" id="photo-out" accept="image/*" capture="user" required>
+        {% endif %}
+        <input type="hidden" name="lat">
+        <input type="hidden" name="lng">
+        <button type="button" class="big out" onclick="submitWithLocation('out-form')">Check Out</button>
+      </form>
+    {% else %}
+      <p class="status">You are not checked in.</p>
+      <form id="in-form" method="post" action="{% url 'check_in' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <label for="project">Project</label>
+        <select name="project" id="project" {% if is_field %}required{% endif %}>
+          <option value="">{% if is_field %}Select project{% else %}No project{% endif %}</option>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        {% if is_field %}
+          <label for="photo-in">Selfie (required)</label>
+          <input type="file" name="photo" id="photo-in" accept="image/*" capture="user" required>
+        {% endif %}
+        <input type="hidden" name="lat">
+        <input type="hidden" name="lng">
+        <button type="button" class="big in" onclick="submitWithLocation('in-form')">Check In</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Recent records</h2>
+    <table>
+      <tr><th>In</th><th>Out</th><th>Project</th></tr>
+      {% for r in recent %}
+        <tr>
+          <td>{{ r.check_in|date:"d M H:i" }}</td>
+          <td>{% if r.check_out %}{{ r.check_out|date:"d M H:i" }}{% else %}-{% endif %}</td>
+          <td>{{ r.project.name|default:"-" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3">No records yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<script>
+  function submitWithLocation(formId) {
+    var form = document.getElementById(formId);
+    if (!form.reportValidity()) { return; }
+    var button = form.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Getting location...";
+    function send() {
+      button.textContent = "Saving...";
+      form.submit();
+    }
+    if (!navigator.geolocation) { send(); return; }
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        form.elements["lat"].value = pos.coords.latitude;
+        form.elements["lng"].value = pos.coords.longitude;
+        send();
+      },
+      function () { send(); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+</script>
+</body>
+</html>

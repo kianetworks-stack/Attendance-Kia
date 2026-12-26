@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team attendance</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; margin: 8px 0; }
+    a { color: #1d4ed8; }
+    .card { background: #fff; padding: 18px; border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-top: 14px; }
+    label { font-size: 14px; color: #374151; margin-right: 6px; }
+    input { padding: 8px; font-size: 15px; border: 1px solid #d1d5db; border-radius: 8px; }
+    button { padding: 9px 16px; font-size: 15px; background: #1d4ed8; color: #fff;
+             border: 0; border-radius: 8px; margin-left: 6px; }
+    .summary { margin: 14px 0 0; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid #e5e7eb;
+             vertical-align: top; }
+    .badge { padding: 3px 10px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+    .checked-in { background: #d1fae5; color: #065f46; }
+    .checked-out { background: #e0e7ff; color: #3730a3; }
+    .absent { background: #fee2e2; color: #991b1b; }
+    .table-scroll { overflow-x: auto; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Team attendance</h1>
+    <a href="{% url 'home' %}">Back</a>
+  </div>
+
+  <div class="card">
+    <form method="get">
+      <label for="date">Date</label>
+      <input type="date" id="date" name="date" value="{{ day|date:'Y-m-d' }}">
+      <button type="submit">Show</button>
+    </form>
+    <p class="summary">
+      <strong>{{ present }}</strong> present &middot;
+      <strong>{{ absent }}</strong> absent &middot;
+      {{ total }} employees
+    </p>
+  </div>
+
+  <div class="card table-scroll">
+    <table>
+      <tr>
+        <th>Employee</th><th>Status</th><th>Type</th><th>Records</th><th>Hours</th>
+      </tr>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.person }}</td>
+          <td><span class="badge {{ row.status|slugify }}">{{ row.status }}</span></td>
+          <td>{{ row.person.get_work_type_display }}</td>
+          <td>
+            {% for r in row.records %}
+              {{ r.check_in|time:"H:i" }} &ndash;
+              {% if r.check_out %}{{ r.check_out|time:"H:i" }}{% else %}now{% endif %}
+              {% if r.project %}&middot; {{ r.project.name }}{% endif %}
+              {% for p in r.photos.all %}
+                &middot; <a href="{% url 'attendance_photo' p.pk %}" target="_blank">{{ p.get_kind_display }} photo</a>
+              {% endfor %}
+              <br>
+            {% empty %}-{% endfor %}
+          </td>
+          <td>{{ row.hours }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">No employees yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <form method="get" action="{% url 'export_month' %}">
+      <label for="month">Monthly report</label>
+      <input type="month" id="month" name="month" value="{{ day|date:'Y-m' }}">
+      <button type="submit">Download CSV</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>
